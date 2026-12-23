@@ -11,6 +11,9 @@ expo-env.d.ts
 
 # Native
 .kotlin/
+**/build/
+.gradle/
+local.properties
 *.orig.*
 *.jks
 *.p8
@@ -25,12 +28,17 @@ expo-env.d.ts
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+*.log
+/build-log.txt
 
 # macOS
 .DS_Store
 *.pem
 
 # local env files
+.env
+.env.*
+!.env.example
 .env*.local
 
 # typescript

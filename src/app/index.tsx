@@ -1,98 +1,159 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+import { StatusBar } from "expo-status-bar";
+import { useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import EditModal from "../components/EditModal";
+import TaskInput from "../components/TaskInput";
+import TaskList from "../components/TaskList";
+import { useListenLink } from "../hooks/useListenLink";
+import { useOverlay } from "../hooks/useOverlay";
+import { useReminders } from "../hooks/useReminders";
+import { useTasks } from "../hooks/useTasks";
+import { useVoiceCommands } from "../hooks/useVoiceCommands";
+import { COLORS } from "../theme";
+import type { AppTask } from "../utils/dateTime";
+import { parseVoiceCommand } from "../utils/voice";
 
 export default function HomeScreen() {
+  const {
+    sorted,
+    todays,
+    loaded,
+    undo,
+    addTask,
+    completeTask,
+    deleteTask,
+    editTask,
+    undoLast,
+    removeByWords,
+  } = useTasks();
+  const [notice, setNotice] = useState<string | null>(null);
+  const [editing, setEditing] = useState<AppTask | null>(null);
+
+  const handleVoice = (spoken: string) => {
+    console.log("Heard:", spoken);
+    const cmd = parseVoiceCommand(spoken);
+    if (cmd?.type === "remove") {
+      removeByWords(cmd.words);
+      return;
+    }
+    setNotice(addTask(cmd?.type === "add" ? cmd.text : spoken));
+  };
+
+  const {
+    listening,
+    starting,
+    voiceAvailable,
+    voiceMessage,
+    toggleListening,
+    startListening,
+  } = useVoiceCommands(handleVoice, false);
+  useListenLink(startListening);
+
+  useOverlay(todays, completeTask, addTask, loaded);
+  useReminders(sorted, loaded);
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <View style={styles.container}>
+        <StatusBar style="light" />
+        <View pointerEvents="none" style={styles.blobPurple} />
+        <View pointerEvents="none" style={styles.blobAmber} />
+        <Text style={styles.heading}>Smaran</Text>
+        <ScrollView
+          style={styles.form}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <TaskInput
+            onAdd={addTask}
+            onSpeak={toggleListening}
+            listening={listening}
+            starting={starting}
+            voiceAvailable={voiceAvailable}
+            voiceMessage={voiceMessage}
           />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+        </ScrollView>
+        {notice && <Text style={styles.notice}>{notice}</Text>}
+        <TaskList tasks={sorted} onComplete={completeTask} onEdit={setEditing} />
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+        {undo && (
+          <View style={styles.undoBar}>
+            <Text style={styles.undoText}>{undo.msg}</Text>
+            <Pressable onPress={undoLast} hitSlop={10}>
+              <Text style={styles.undoBtn}>Undo</Text>
+            </Pressable>
+          </View>
+        )}
+      </View>
+
+      <EditModal
+        task={editing}
+        onClose={() => setEditing(null)}
+        onSave={editTask}
+        onDelete={deleteTask}
+      />
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  form: { flexGrow: 0, maxHeight: "60%" },
   container: {
     flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
+    padding: 20,
+    paddingTop: 60,
+    backgroundColor: COLORS.bg,
+    overflow: "hidden",
   },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+  heading: {
+    fontSize: 30,
+    fontWeight: "bold",
+    marginBottom: 16,
+    color: COLORS.text,
   },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+  notice: { color: "#E5484D", fontSize: 12, fontWeight: "600", marginBottom: 8 },
+  undoBar: {
+    position: "absolute",
+    left: 20,
+    right: 20,
+    bottom: 24,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
-  title: {
-    textAlign: 'center',
+  undoText: { color: COLORS.text, fontSize: 14, flex: 1, marginRight: 12 },
+  undoBtn: { color: COLORS.button, fontSize: 14, fontWeight: "700" },
+  blobPurple: {
+    position: "absolute",
+    top: -140,
+    left: -140,
+    width: 420,
+    height: 420,
+    borderRadius: 210,
+    backgroundColor: "#5B35D5",
+    opacity: 0.28,
   },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  blobAmber: {
+    position: "absolute",
+    bottom: -170,
+    right: -150,
+    width: 400,
+    height: 400,
+    borderRadius: 200,
+    backgroundColor: "#F5B301",
+    opacity: 0.14,
   },
 });
