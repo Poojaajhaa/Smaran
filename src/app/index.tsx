@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import EditModal from "../components/EditModal";
+import StatsModal from "../components/StatsModal";
 import TaskInput from "../components/TaskInput";
 import TaskList from "../components/TaskList";
 import { useListenLink } from "../hooks/useListenLink";
@@ -18,10 +19,13 @@ import { useTasks } from "../hooks/useTasks";
 import { useVoiceCommands } from "../hooks/useVoiceCommands";
 import { COLORS } from "../theme";
 import type { AppTask } from "../utils/dateTime";
+import { compute } from "../utils/stats";
 import { parseVoiceCommand } from "../utils/voice";
 
 export default function HomeScreen() {
   const {
+    tasks,
+    log,
     sorted,
     todays,
     loaded,
@@ -35,6 +39,10 @@ export default function HomeScreen() {
   } = useTasks();
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<AppTask | null>(null);
+  const [showStats, setShowStats] = useState(false);
+
+  const week = compute(tasks, log, "week");
+  const month = compute(tasks, log, "month");
 
   const handleVoice = (spoken: string) => {
     console.log("Heard:", spoken);
@@ -65,7 +73,17 @@ export default function HomeScreen() {
         <StatusBar style="light" />
         <View pointerEvents="none" style={styles.blobPurple} />
         <View pointerEvents="none" style={styles.blobAmber} />
-        <Text style={styles.heading}>Smaran</Text>
+
+        <View style={styles.headRow}>
+          <Text style={styles.heading}>Smaran</Text>
+          <Pressable style={styles.statsBtn} onPress={() => setShowStats(true)}>
+            <Text style={styles.statsText}>Progress</Text>
+          </Pressable>
+        </View>
+        <Text style={styles.summary}>
+          This week {week.pct}%  ·  This month {month.pct}%
+        </Text>
+
         <ScrollView
           style={styles.form}
           keyboardShouldPersistTaps="handled"
@@ -99,6 +117,12 @@ export default function HomeScreen() {
         onSave={editTask}
         onDelete={deleteTask}
       />
+      <StatsModal
+        visible={showStats}
+        tasks={tasks}
+        log={log}
+        onClose={() => setShowStats(false)}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -112,12 +136,23 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bg,
     overflow: "hidden",
   },
-  heading: {
-    fontSize: 30,
-    fontWeight: "bold",
-    marginBottom: 16,
-    color: COLORS.text,
+  headRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 4,
   },
+  heading: { fontSize: 30, fontWeight: "bold", color: COLORS.text },
+  statsBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.card,
+  },
+  statsText: { color: COLORS.text, fontSize: 13, fontWeight: "600" },
+  summary: { color: COLORS.muted, fontSize: 12, marginBottom: 12 },
   notice: { color: "#E5484D", fontSize: 12, fontWeight: "600", marginBottom: 8 },
   undoBar: {
     position: "absolute",

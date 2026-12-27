@@ -42,6 +42,7 @@ function EditSheet({ task, onClose, onSave, onDelete }: SheetProps) {
     date: task.date,
     time: task.time,
     repeat: task.repeat,
+    cat: task.cat,
   });
   const [error, setError] = useState<string | null>(null);
 

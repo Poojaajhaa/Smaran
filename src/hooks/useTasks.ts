@@ -8,15 +8,35 @@ import {
   nextOccurrence,
   timeToMin,
   type AppTask,
+  type Category,
   type Repeat,
 } from "../utils/dateTime";
+import { taskDay, type DoneEntry } from "../utils/stats";
 import { refreshWidget } from "../widget/updateWidget";
 
 const KEY = "smaran-tasks";
+const LOG_KEY = "smaran-log";
+const MAX_LOG = 5000;
 
-type AddOpts = { date?: string; time?: string; repeat?: Repeat; id?: string };
-type Patch = { title: string; date?: string; time?: string; repeat?: Repeat };
-export type UndoInfo = { task: AppTask; msg: string };
+type AddOpts = {
+  date?: string;
+  time?: string;
+  repeat?: Repeat;
+  cat?: Category;
+  id?: string;
+};
+type Patch = {
+  title: string;
+  date?: string;
+  time?: string;
+  repeat?: Repeat;
+  cat?: Category;
+};
+export type UndoInfo = { task: AppTask; msg: string; logKey?: string };
+
+const STUDY = /\b(study|studying|revise|revision|exam|homework|assignment|padhai)\b/i;
+const autoCat = (title: string): Category | undefined =>
+  STUDY.test(title) ? "Study" : undefined;
 
 const SLOT_MIN: Record<string, number> = {
   Morning: 540,
@@ -29,15 +49,19 @@ const minutesOf = (t: AppTask) =>
 
 export function useTasks() {
   const [tasks, setTasks] = useState<AppTask[]>([]);
+  const [log, setLog] = useState<DoneEntry[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [undo, setUndo] = useState<UndoInfo | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    AsyncStorage.getItem(KEY).then((saved) => {
-      if (saved) setTasks(JSON.parse(saved));
-      setLoaded(true);
-    });
+    Promise.all([AsyncStorage.getItem(KEY), AsyncStorage.getItem(LOG_KEY)]).then(
+      ([saved, savedLog]) => {
+        if (saved) setTasks(JSON.parse(saved));
+        if (savedLog) setLog(JSON.parse(savedLog));
+        setLoaded(true);
+      },
+    );
     return () => {
       if (undoTimer.current) clearTimeout(undoTimer.current);
     };
@@ -56,13 +80,17 @@ export function useTasks() {
     }
   }, [tasks, loaded]);
 
-  const showUndo = (task: AppTask, msg: string) => {
+  useEffect(() => {
+    if (loaded) AsyncStorage.setItem(LOG_KEY, JSON.stringify(log));
+  }, [log, loaded]);
+
+  const showUndo = (task: AppTask, msg: string, logKey?: string) => {
     if (undoTimer.current) clearTimeout(undoTimer.current);
-    setUndo({ task, msg });
+    setUndo({ task, msg, logKey });
     undoTimer.current = setTimeout(() => setUndo(null), 6000);
   };
 
-  // Returns null when saved, otherwise returns an error message.
+  // null = add ho gaya, warna error ka message
   const addTask = (raw: string, opts: AddOpts = {}): string | null => {
     const clean = raw.trim();
     if (!clean) return "Pehle task likho.";
@@ -78,6 +106,7 @@ export function useTasks() {
 
     const day = date ?? (time ? today : undefined);
     const id = opts.id ?? `${Date.now()}-${tasks.length}`;
+    const cat = opts.cat ?? autoCat(parsed.title);
     setTasks((prev) =>
       prev.some((t) => t.id === id)
         ? prev
@@ -90,22 +119,35 @@ export function useTasks() {
               date: day,
               time,
               repeat,
+              cat,
+              created: today,
             },
           ],
     );
     return null;
   };
 
-  // Repeating tasks move to the next date instead of being removed.
+  // done: log mein entry, repeat task agli date par chala jata hai
   const completeTask = (id: string) => {
     const t = tasks.find((x) => x.id === id);
     if (!t) return;
+    const today = dateKey(new Date());
+    const k = `${id}@${Date.now()}`;
+    const entry: DoneEntry = {
+      k,
+      id,
+      day: taskDay(t, today),
+      cat: t.cat,
+      at: Date.now(),
+    };
+    setLog((prev) => [...prev, entry].slice(-MAX_LOG));
+
     if (t.repeat) {
-      const nd = nextOccurrence(t.date ?? dateKey(new Date()), t.repeat);
-      showUndo(t, `Done. Next: ${dayLabel(nd)}`);
+      const nd = nextOccurrence(t.date ?? today, t.repeat);
+      showUndo(t, `Done. Next: ${dayLabel(nd)}`, k);
       setTasks((prev) => prev.map((x) => (x.id === id ? { ...x, date: nd } : x)));
     } else {
-      showUndo(t, "Task completed");
+      showUndo(t, "Task completed", k);
       setTasks((prev) => prev.filter((x) => x.id !== id));
     }
   };
@@ -120,16 +162,18 @@ export function useTasks() {
   const undoLast = () => {
     if (!undo) return;
     const u = undo.task;
+    const key = undo.logKey;
     setTasks((prev) =>
       prev.some((x) => x.id === u.id)
         ? prev.map((x) => (x.id === u.id ? u : x))
         : [...prev, u],
     );
+    if (key) setLog((prev) => prev.filter((e) => e.k !== key));
     if (undoTimer.current) clearTimeout(undoTimer.current);
     setUndo(null);
   };
 
-  // Returns null when saved, otherwise returns an error message.
+  // null = save ho gaya, warna error ka message
   const editTask = (id: string, patch: Patch): string | null => {
     const orig = tasks.find((x) => x.id === id);
     if (!orig) return "Task nahi mila.";
@@ -151,13 +195,15 @@ export function useTasks() {
     const day = date ?? (time ? today : undefined);
     setTasks((prev) =>
       prev.map((x) =>
-        x.id === id ? { ...x, title, date: day, time, repeat: patch.repeat } : x,
+        x.id === id
+          ? { ...x, title, date: day, time, repeat: patch.repeat, cat: patch.cat }
+          : x,
       ),
     );
     return null;
   };
 
-  // Voice command example: "done gym".
+  // voice 'done gym'
   const removeByWords = (words: string[]) => {
     const t = tasks.find((x) =>
       words.every((w) => x.title.toLowerCase().includes(w)),
@@ -169,11 +215,12 @@ export function useTasks() {
     (a, b) =>
       (a.date ?? "").localeCompare(b.date ?? "") || minutesOf(a) - minutesOf(b),
   );
-  const today = dateKey(new Date());
-  const todays = sorted.filter((t) => !t.date || t.date <= today);
+  const todayKey = dateKey(new Date());
+  const todays = sorted.filter((t) => !t.date || t.date <= todayKey);
 
   return {
     tasks,
+    log,
     sorted,
     todays,
     loaded,

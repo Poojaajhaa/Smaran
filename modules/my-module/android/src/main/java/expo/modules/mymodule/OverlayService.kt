@@ -37,6 +37,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import org.json.JSONArray
+import org.json.JSONObject
 import kotlin.math.abs
 
 // Close the input when Back is pressed in typing mode.
@@ -73,7 +74,11 @@ class OverlayService : Service() {
   private var homePkg: String? = null
 
   private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-    if (key == "tasks") render()
+    if (key == "alert" && activeAlert() != null) {
+      expanded = true
+      adding = false
+    }
+    if (key == "tasks" || key == "alert") render()
   }
 
   private val colorsListener =
@@ -130,6 +135,11 @@ class OverlayService : Service() {
         } else if (!onHome) {
           onHome = true
           render()
+        }
+      } catch (e: Exception) {}
+      try {
+        if (prefs.getString("alert", null) != null && activeAlert() == null) {
+          prefs.edit().remove("alert").apply()
         }
       } catch (e: Exception) {}
       tickHandler.postDelayed(this, 1000)
@@ -248,6 +258,20 @@ class OverlayService : Service() {
     else -> wallpaperIsLight()
   }
 
+  // task time se 5 min pehle ka reminder, card par banner
+  private data class Alert(val id: String, val title: String, val at: Long)
+
+  private fun activeAlert(): Alert? {
+    val raw = prefs.getString("alert", null) ?: return null
+    return try {
+      val o = JSONObject(raw)
+      val a = Alert(o.getString("id"), o.optString("title", "Task"), o.getLong("at"))
+      if (System.currentTimeMillis() > a.at + 5 * 60_000) null else a
+    } catch (e: Exception) {
+      null
+    }
+  }
+
   private data class OTask(val id: String, val title: String, val slot: String)
 
   private fun readTasks(): List<OTask> {
@@ -259,7 +283,8 @@ class OverlayService : Service() {
   }
 
   private fun render() {
-    if (prefs.getBoolean("hidden", false) || !onHome) {
+    val alertOn = activeAlert() != null
+    if ((prefs.getBoolean("hidden", false) && !alertOn) || !onHome) {
       removeCard()
       return
     }
@@ -400,7 +425,7 @@ class OverlayService : Service() {
     val p = Palette(cardIsDark())
     val size = dp(52)
     val bubble = TextView(this).apply {
-      text = if (tasks.isEmpty()) "+" else "✓"
+      text = if (tasks.isEmpty()) "+" else if (tasks.size > 9) "9+" else "${tasks.size}"
       textSize = 22f
       gravity = Gravity.CENTER
       setTextColor(Color.WHITE)
@@ -517,6 +542,52 @@ class OverlayService : Service() {
         return true
       }
     })
+
+    val alert = activeAlert()
+    if (alert != null) {
+      val onAcc = if (dark) Color.parseColor("#1A1205") else Color.WHITE
+      val mins = ((alert.at - System.currentTimeMillis() + 59_999) / 60_000).coerceAtLeast(0L)
+      val box = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(10), dp(8), dp(10), dp(8))
+        background = GradientDrawable().apply {
+          cornerRadius = dp(12).toFloat()
+          setColor(p.accent)
+        }
+      }
+      box.addView(label("Reminder: ${alert.title}", 14f, onAcc, true))
+      box.addView(label(if (mins <= 0L) "Starting now" else "Starts in $mins min", 11f, onAcc))
+      val btnRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        setPadding(0, dp(6), 0, 0)
+      }
+      fun pill(t: String, onClick: () -> Unit): TextView = label(t, 12f, p.accent, true).apply {
+        setPadding(dp(12), dp(6), dp(12), dp(6))
+        background = GradientDrawable().apply {
+          cornerRadius = dp(10).toFloat()
+          setColor(onAcc)
+        }
+        setOnClickListener { onClick() }
+      }
+      btnRow.addView(pill("Snooze 5 min") {
+        Reminders.snooze(this@OverlayService, alert.id, alert.title, alert.at)
+      })
+      btnRow.addView(
+        pill("Done") { Store.markDone(this@OverlayService, alert.id) },
+        LinearLayout.LayoutParams(
+          LinearLayout.LayoutParams.WRAP_CONTENT,
+          LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { marginStart = dp(8) }
+      )
+      box.addView(btnRow)
+      card.addView(
+        box,
+        LinearLayout.LayoutParams(
+          ViewGroup.LayoutParams.MATCH_PARENT,
+          ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(6) }
+      )
+    }
 
     if (tasks.isEmpty()) {
       card.addView(label("No tasks. Add one below.", 12f, p.muted).apply {

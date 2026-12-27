@@ -62,8 +62,19 @@ object Reminders {
     alarms(ctx).cancel(pending(ctx, ACTION_FIRE, id, "", 0L))
   }
 
+  fun clearAlert(ctx: Context, id: String) {
+    val p = Store.prefs(ctx)
+    val cur = p.getString("alert", null) ?: return
+    try {
+      if (JSONObject(cur).getString("id") == id) p.edit().remove("alert").apply()
+    } catch (e: Exception) {
+      p.edit().remove("alert").apply()
+    }
+  }
+
   fun dismiss(ctx: Context, id: String) {
     notifs(ctx).cancel(id.hashCode())
+    clearAlert(ctx, id)
   }
 
   fun cancel(ctx: Context, id: String) {
@@ -149,6 +160,16 @@ object Reminders {
     val notified = HashSet<String>(p.getStringSet("notified", emptySet()) ?: emptySet())
     notified.add("$id@$at")
     p.edit().putStringSet("notified", notified).apply()
+
+    // card par banner dikhane ke liye
+    p.edit()
+      .putString("alert", JSONObject().put("id", id).put("title", title).put("at", at).toString())
+      .apply()
+    try {
+      if (p.getBoolean("enabled", false) && Settings.canDrawOverlays(ctx)) {
+        ContextCompat.startForegroundService(ctx, Intent(ctx, OverlayService::class.java))
+      }
+    } catch (e: Exception) {}
 
     if (Build.VERSION.SDK_INT >= 33 &&
       ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)

@@ -9,11 +9,13 @@ import {
   pad,
   timeToMin,
   toDate,
+  type Category,
   type Repeat,
 } from "../utils/dateTime";
+import { CATEGORIES } from "../utils/stats";
 import CalendarPicker from "./CalendarPicker";
 
-export type When = { date?: string; time?: string; repeat?: Repeat };
+export type When = { date?: string; time?: string; repeat?: Repeat; cat?: Category };
 
 type Props = { value: When; onChange: (v: When) => void };
 
@@ -101,11 +103,11 @@ const REPEATS: { label: string; value: Repeat }[] = [
 ];
 
 export default function WhenPicker({ value, onChange }: Props) {
-  const { date, time, repeat } = value;
+  const { date, time, repeat, cat } = value;
   const [showCal, setShowCal] = useState(false);
   const [showTime, setShowTime] = useState(false);
 
-  // Keep the current time in state instead of calling Date.now() during render.
+  // 'abhi' ka time state mein, render mein Date.now() nahi
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 15000);
@@ -141,7 +143,7 @@ export default function WhenPicker({ value, onChange }: Props) {
           active={!!time || showTime}
           onPress={toggleTime}
         />
-        {(date || time || repeat) && (
+        {(date || time || repeat || cat) && (
           <Pressable
             onPress={() => {
               onChange({});
@@ -169,10 +171,22 @@ export default function WhenPicker({ value, onChange }: Props) {
         <>
           <TimePicker value={time} onChange={(t) => onChange({ ...value, time: t })} />
           {timePast && (
-            <Text style={styles.error}>That time has passed. Choose a later time.</Text>
+            <Text style={styles.error}>Ye time nikal chuka hai. Aage ka time chuno.</Text>
           )}
         </>
       )}
+
+      <Text style={styles.label}>Category</Text>
+      <View style={styles.repeatRow}>
+        {CATEGORIES.map((c) => (
+          <Pill
+            key={c}
+            label={c}
+            active={cat === c}
+            onPress={() => onChange({ ...value, cat: cat === c ? undefined : c })}
+          />
+        ))}
+      </View>
 
       <Text style={styles.label}>Repeat</Text>
       <View style={styles.repeatRow}>

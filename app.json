@@ -2,7 +2,7 @@
   "expo": {
     "name": "smaran",
     "slug": "smaran",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "smaran",
@@ -11,7 +11,9 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
-      "permissions": ["android.permission.SET_WALLPAPER"],
+      "permissions": [
+        "android.permission.SET_WALLPAPER"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -19,7 +21,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.smaran"
+      "package": "com.anonymous.smaran",
+      "versionCode": 2
     },
     "web": {
       "output": "static",

@@ -20,6 +20,7 @@ function meta(t: AppTask) {
   if (t.time) parts.push(formatTime(t.time));
   else if (t.slot && t.slot !== "Anytime") parts.push(t.slot);
   if (t.repeat) parts.push(repeatLabel(t.repeat));
+  if (t.cat) parts.push(t.cat);
   return parts.length ? parts.join("  ·  ") : "Anytime";
 }
 

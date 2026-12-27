@@ -1,7 +1,13 @@
 import type { Task } from "../types";
 
 export type Repeat = "daily" | "weekly" | "weekdays";
-export type AppTask = Task & { time?: string; repeat?: Repeat }; // time = "HH:MM" (24 ghante)
+export type Category = "Study" | "Work" | "Health" | "Personal";
+export type AppTask = Task & {
+  time?: string;
+  repeat?: Repeat;
+  created?: string;
+  cat?: Category;
+};
 
 export const pad = (n: number) => String(n).padStart(2, "0");
 
