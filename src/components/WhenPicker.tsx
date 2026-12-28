@@ -107,7 +107,7 @@ export default function WhenPicker({ value, onChange }: Props) {
   const [showCal, setShowCal] = useState(false);
   const [showTime, setShowTime] = useState(false);
 
-  // 'abhi' ka time state mein, render mein Date.now() nahi
+  // Keep the current time in state instead of calling Date.now() during render.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 15000);
@@ -171,7 +171,7 @@ export default function WhenPicker({ value, onChange }: Props) {
         <>
           <TimePicker value={time} onChange={(t) => onChange({ ...value, time: t })} />
           {timePast && (
-            <Text style={styles.error}>Ye time nikal chuka hai. Aage ka time chuno.</Text>
+            <Text style={styles.error}>This time has passed. Choose a future time.</Text>
           )}
         </>
       )}
