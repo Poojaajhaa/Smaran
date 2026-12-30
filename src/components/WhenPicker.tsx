@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { COLORS } from "../theme";
 import {
   dateKey,
@@ -36,7 +36,14 @@ export function Pill({
 }) {
   return (
     <Pressable onPress={onPress} style={[styles.pill, active && styles.pillActive]}>
-      <Text style={[styles.pillText, active && styles.pillTextActive]}>{label}</Text>
+      <Text
+        numberOfLines={1}
+        ellipsizeMode="clip"
+        allowFontScaling={false}
+        style={[styles.pillText, active && styles.pillTextActive]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -131,7 +138,7 @@ export default function WhenPicker({ value, onChange }: Props) {
     <View>
       <View style={styles.pickRow}>
         <Pill
-          label={date ? dayLabel(date) : "Pick date"}
+          label={date ? dayLabel(date) : "Date"}
           active={!!date || showCal}
           onPress={() => {
             setShowCal((v) => !v);
@@ -139,7 +146,7 @@ export default function WhenPicker({ value, onChange }: Props) {
           }}
         />
         <Pill
-          label={time ? formatTime(time) : "Pick time"}
+          label={time ? formatTime(time) : "Time"}
           active={!!time || showTime}
           onPress={toggleTime}
         />
@@ -211,7 +218,10 @@ const styles = StyleSheet.create({
   label: { color: COLORS.muted, fontSize: 12, marginBottom: 6 },
   error: { color: "#E5484D", fontSize: 12, fontWeight: "600", marginBottom: 8 },
   pill: {
-    paddingHorizontal: 14,
+    flexShrink: 0,
+    minWidth: 56,
+    alignItems: "center",
+    paddingHorizontal: 8,
     paddingVertical: 8,
     borderRadius: 20,
     borderWidth: 1,
@@ -219,7 +229,12 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.card,
   },
   pillActive: { backgroundColor: COLORS.button, borderColor: COLORS.button },
-  pillText: { color: COLORS.text, fontSize: 14 },
+  pillText: {
+    color: COLORS.text,
+    fontSize: 14,
+    paddingHorizontal: 8,
+    fontFamily: Platform.select({ android: "sans-serif", default: undefined }),
+  },
   pillTextActive: { color: COLORS.onButton, fontWeight: "600" },
   clear: { paddingHorizontal: 8, paddingVertical: 8 },
   clearText: { color: COLORS.muted, fontSize: 13, textDecorationLine: "underline" },

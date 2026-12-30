@@ -1,7 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useRef, useState } from "react";
 import { parseTask } from "../utils/parseTask";
+import { extractCategory, extractTime } from "../utils/spokenTime";
 import {
+  addDays,
   checkWhen,
   dateKey,
   dayLabel,
@@ -94,19 +96,48 @@ export function useTasks() {
   const addTask = (raw: string, opts: AddOpts = {}): string | null => {
     const clean = raw.trim();
     if (!clean) return "Pehle task likho.";
-    const parsed = parseTask(clean);
+    const first = parseTask(clean);
     const today = dateKey(new Date());
     const repeat = opts.repeat;
+
+    // category from speech: "add physics to study", "study mein physics"
+    let text = clean;
+    let spokenCat: Category | undefined;
+    const ec = extractCategory(text);
+    if (ec.cat) {
+      spokenCat = ec.cat;
+      text = ec.text;
+    }
+
+    // if no time was picked, read it from the text ("at 6 pm", "6 baje")
+    let time = opts.time;
+    let spoken = false;
+    let nextDay = false;
+    if (!time) {
+      const ex = extractTime(text, opts.date ?? first.date ?? undefined);
+      if (ex.time && ex.text.trim()) {
+        time = ex.time;
+        text = ex.text;
+        nextDay = !!ex.nextDay;
+        spoken = true;
+      }
+    }
+    const parsed = text === clean ? first : parseTask(text);
     let date = opts.date ?? parsed.date ?? undefined;
-    const time = opts.time;
+    if (nextDay && !date) date = dateKey(addDays(1));
     if (repeat && !date) date = today;
 
-    const err = checkWhen(date, time, tasks);
+    let err = checkWhen(date, time, tasks);
+    if (err && spoken) {
+      // time clashes or has already passed: drop the time but still create the task
+      time = undefined;
+      err = checkWhen(date, undefined, tasks);
+    }
     if (err) return err;
 
     const day = date ?? (time ? today : undefined);
     const id = opts.id ?? `${Date.now()}-${tasks.length}`;
-    const cat = opts.cat ?? autoCat(parsed.title);
+    const cat = opts.cat ?? spokenCat ?? autoCat(parsed.title);
     setTasks((prev) =>
       prev.some((t) => t.id === id)
         ? prev
