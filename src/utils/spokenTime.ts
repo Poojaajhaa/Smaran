@@ -92,7 +92,7 @@ const OWNER = "(?:my\\s+|the\\s+|mere\\s+|meri\\s+)?";
 const FILLER =
   /\b(?:please|plz|add|kar\s?do|kr\s?do|karo|kardo|daal\s?do|dal\s?do|ye|yeh|chiz|cheez|mere|meri|my)\b/gi;
 
-// "add physics to study" / "study mein physics" / "work category" -> category + cleaned text
+// "Add physics to study" / "physics in the study category" / "work category" -> category + cleaned text.
 export function extractCategory(raw: string): { text: string; cat?: Category } {
   const tail = "(?:\\s+(?:category|list|section|mein))?";
   const patterns: { re: RegExp; guardTo: boolean }[] = [

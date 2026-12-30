@@ -92,15 +92,15 @@ export function useTasks() {
     undoTimer.current = setTimeout(() => setUndo(null), 6000);
   };
 
-  // null = add ho gaya, warna error ka message
+  // Returns null when the task is added, or an error message otherwise.
   const addTask = (raw: string, opts: AddOpts = {}): string | null => {
     const clean = raw.trim();
-    if (!clean) return "Pehle task likho.";
+    if (!clean) return "Please enter a task first.";
     const first = parseTask(clean);
     const today = dateKey(new Date());
     const repeat = opts.repeat;
 
-    // category from speech: "add physics to study", "study mein physics"
+    // Category from speech: "add physics to study" or "physics in the study category".
     let text = clean;
     let spokenCat: Category | undefined;
     const ec = extractCategory(text);
@@ -109,7 +109,7 @@ export function useTasks() {
       text = ec.text;
     }
 
-    // if no time was picked, read it from the text ("at 6 pm", "6 baje")
+    // If no time was selected, extract it from the text ("at 6 pm", "6 o'clock").
     let time = opts.time;
     let spoken = false;
     let nextDay = false;
@@ -158,7 +158,7 @@ export function useTasks() {
     return null;
   };
 
-  // done: log mein entry, repeat task agli date par chala jata hai
+  // Completing a task adds a log entry and moves repeating tasks to their next date.
   const completeTask = (id: string) => {
     const t = tasks.find((x) => x.id === id);
     if (!t) return;
@@ -204,12 +204,12 @@ export function useTasks() {
     setUndo(null);
   };
 
-  // null = save ho gaya, warna error ka message
+  // Returns null when the task is saved, or an error message otherwise.
   const editTask = (id: string, patch: Patch): string | null => {
     const orig = tasks.find((x) => x.id === id);
-    if (!orig) return "Task nahi mila.";
+    if (!orig) return "Task not found.";
     const title = patch.title.trim();
-    if (!title) return "Title khali nahi ho sakta.";
+    if (!title) return "Title cannot be empty.";
     const today = dateKey(new Date());
     let date = patch.date;
     const time = patch.time;

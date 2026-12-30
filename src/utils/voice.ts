@@ -1,4 +1,4 @@
-// Turns what the user said into a command. Handles English + Hinglish.
+// Turns what the user said into a command. Handles English and Hindi-mixed speech.
 export type VoiceCommand =
   | { type: "add"; text: string }
   | { type: "remove"; words: string[] }
